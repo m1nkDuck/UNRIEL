@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Category": "Games",
+  "Description": "Đèn dẫn lối — bản chơi thử khám phá HD-2D",
+  "TargetPlatforms": ["Windows"],
+  "Plugins": [
+    {"Name": "Paper2D", "Enabled": true},
+    {"Name": "GeometryScripting", "Enabled": true, "TargetAllowList": ["Editor"]},
+    {"Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"]},
+    {"Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"]}
+  ]
+}

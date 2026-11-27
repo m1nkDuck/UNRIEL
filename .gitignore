@@ -1,0 +1,9 @@
+/.vs/
+/Binaries/
+/Builds/
+/Build/**/FileOpenOrder/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+__pycache__/
+*.sln

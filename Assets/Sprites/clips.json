@@ -1,0 +1,76 @@
+{
+  "Idle_north": {
+    "fps": 10,
+    "frames": [
+      "Idle_north"
+    ]
+  },
+  "Walk_north": {
+    "fps": 10,
+    "frames": [
+      "Walk_north_01",
+      "Walk_north_02",
+      "Walk_north_03",
+      "Walk_north_04",
+      "Walk_north_05",
+      "Walk_north_06",
+      "Walk_north_07",
+      "Walk_north_08"
+    ]
+  },
+  "Idle_south": {
+    "fps": 10,
+    "frames": [
+      "Idle_south"
+    ]
+  },
+  "Walk_south": {
+    "fps": 10,
+    "frames": [
+      "Walk_south_01",
+      "Walk_south_02",
+      "Walk_south_03",
+      "Walk_south_04",
+      "Walk_south_05",
+      "Walk_south_06"
+    ]
+  },
+  "Idle_west": {
+    "fps": 10,
+    "frames": [
+      "Idle_west"
+    ]
+  },
+  "Walk_west": {
+    "fps": 10,
+    "frames": [
+      "Walk_west_01",
+      "Walk_west_02",
+      "Walk_west_03",
+      "Walk_west_04",
+      "Walk_west_05",
+      "Walk_west_06",
+      "Walk_west_07",
+      "Walk_west_08"
+    ]
+  },
+  "Idle_east": {
+    "fps": 10,
+    "frames": [
+      "Idle_east"
+    ]
+  },
+  "Walk_east": {
+    "fps": 10,
+    "frames": [
+      "Walk_east_01",
+      "Walk_east_02",
+      "Walk_east_03",
+      "Walk_east_04",
+      "Walk_east_05",
+      "Walk_east_06",
+      "Walk_east_07",
+      "Walk_east_08"
+    ]
+  }
+}
