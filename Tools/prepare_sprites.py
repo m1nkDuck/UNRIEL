@@ -16,6 +16,7 @@ PADDING = 2
 CELL = SIZE + 2 * PADDING
 BASELINE = 75
 DIRECTIONS = ("north", "south", "west", "east")
+DIAGONALS = ("northeast", "northwest", "southeast", "southwest")
 
 
 def extract_frame(filename, index=0):
@@ -44,9 +45,9 @@ def register(frame, dx, dy):
     return output
 
 
-def main():
+def build_frames(directions):
     frames, clips = {}, {}
-    for direction in DIRECTIONS:
+    for direction in directions:
         idle = f"Idle_{direction}"
         standing = extract_frame(idle)
         left, _, right, bottom = standing.getbbox()
@@ -62,10 +63,10 @@ def main():
             frames[name] = register(extract_frame(walk, original_index), dx, dy)
             frame_names.append(name)
         clips[walk] = {"fps": 10, "frames": frame_names}
-    keeper = extract_frame("Keeper")
-    left, _, right, bottom = keeper.getbbox()
-    frames["Keeper"] = register(keeper, SIZE // 2 - (left + right) // 2, BASELINE - bottom)
+    return frames, clips
 
+
+def write_atlas(atlas_name, frames):
     atlas = Image.new("RGBA", (1024, 512))
     sheet_frames = {}
     for index, (name, frame) in enumerate(frames.items()):
@@ -78,15 +79,26 @@ def main():
             "sourceSize": {"w": SIZE, "h": SIZE},
             "pivot": {"x": 0.5, "y": BASELINE / SIZE},
         }
-    OUTPUT.mkdir(exist_ok=True)
-    atlas.save(OUTPUT / "Characters.png")
-    with (OUTPUT / "Characters.paper2dsprites").open("w", encoding="utf-8") as file:
+    atlas.save(OUTPUT / f"{atlas_name}.png")
+    with (OUTPUT / f"{atlas_name}.paper2dsprites").open("w", encoding="utf-8") as file:
         json.dump({"frames": sheet_frames, "meta": {
             "app": "http://www.codeandweb.com/texturepacker", "version": "1.0",
-            "image": "Characters.png", "format": "RGBA8888", "size": {"w": 1024, "h": 512}, "scale": "1",
+            "image": f"{atlas_name}.png", "format": "RGBA8888", "size": {"w": 1024, "h": 512}, "scale": "1",
         }}, file, indent=2)
+
+
+def main():
+    frames, clips = build_frames(DIRECTIONS)
+    keeper = extract_frame("Keeper")
+    left, _, right, bottom = keeper.getbbox()
+    frames["Keeper"] = register(keeper, SIZE // 2 - (left + right) // 2, BASELINE - bottom)
+    diagonal_frames, diagonal_clips = build_frames(DIAGONALS)
+    clips.update(diagonal_clips)
+    OUTPUT.mkdir(exist_ok=True)
+    write_atlas("Characters", frames)
+    write_atlas("CharactersDiagonals", diagonal_frames)
     (OUTPUT / "clips.json").write_text(json.dumps(clips, indent=2) + "\n", encoding="utf-8")
-    print(f"Prepared {len(frames)} frames and {len(clips)} flipbooks.")
+    print(f"Prepared {len(frames) + len(diagonal_frames)} frames and {len(clips)} flipbooks.")
 
 
 if __name__ == "__main__":

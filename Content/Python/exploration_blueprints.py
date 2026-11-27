@@ -12,14 +12,19 @@ BLUEPRINTS = ue.BlueprintEditorLibrary
 ENGINE = "/Script/Engine."
 MATH = ENGINE + "KismetMathLibrary."
 GAMEPLAY = ENGINE + "GameplayStatics."
-CAMERA_PITCH = -47
+CAMERA_PITCH = -15
 CAMERA_YAW = 45
-DIRECTIONS = {
-    "W": ("north", "(X=0.707107,Y=0.707107,Z=0)"),
-    "S": ("south", "(X=-0.707107,Y=-0.707107,Z=0)"),
-    "A": ("west", "(X=0.707107,Y=-0.707107,Z=0)"),
-    "D": ("east", "(X=-0.707107,Y=0.707107,Z=0)"),
+MOVE_VECTORS = {
+    "W": "(X=0.707107,Y=0.707107,Z=0)",
+    "S": "(X=-0.707107,Y=-0.707107,Z=0)",
+    "A": "(X=0.707107,Y=-0.707107,Z=0)",
+    "D": "(X=-0.707107,Y=0.707107,Z=0)",
 }
+COMPASS = (
+    "southwest", "south", "southeast",
+    "west", None, "east",
+    "northwest", "north", "northeast",
+)
 
 QUEST = {
     "start": "Gặp người giữ đèn trong làng.",
@@ -67,11 +72,11 @@ def compile_blueprint(blueprint):
 
 
 class Graph:
-    def __init__(self, blueprint, name=None):
+    def __init__(self, blueprint, name=None, *, editor=None):
         self.blueprint = blueprint
         self.name = name or "EventGraph"
-        self.editor = (ue.BlueprintGraphEditor.create_and_edit_function_graph(blueprint, name) if name
-                       else ue.BlueprintGraphEditor.get_graph_editor(BLUEPRINTS.find_event_graph(blueprint)))
+        self.editor = editor or (ue.BlueprintGraphEditor.create_and_edit_function_graph(blueprint, name) if name
+                                 else ue.BlueprintGraphEditor.get_graph_editor(BLUEPRINTS.find_event_graph(blueprint)))
         self.index = 0
 
     def place(self, node):
@@ -185,6 +190,50 @@ def add_camera(blueprint):
     camera.set_editor_property("field_of_view", 43.0)
 
 
+def build_sprite_animation(anim, clips):
+    sprite_pin = anim.get_var("Sprite", "/Script/Paper2D.PaperCharacter")
+
+    def set_clip(previous, clip):
+        node = anim.function("/Script/Paper2D.PaperFlipbookComponent.SetFlipbook",
+                             self=sprite_pin, NewFlipbook=clips[clip].get_path_name())
+        return anim.execute(previous, node)
+
+    def key_value(key):
+        return anim.value(MATH + "SelectInt", A=1, B=0, bPickA=anim.input(key))
+
+    horizontal = anim.value(MATH + "Subtract_IntInt", A=key_value("D"), B=key_value("A"))
+    vertical = anim.value(MATH + "Subtract_IntInt", A=key_value("W"), B=key_value("S"))
+    # Convert the signed screen axes to the 3 × 3 compass table above.
+    column = anim.value(MATH + "Add_IntInt", A=horizontal, B=1)
+    row = anim.value(MATH + "Add_IntInt", A=vertical, B=1)
+    row_start = anim.value(MATH + "Multiply_IntInt", A=row, B=3)
+    index = anim.value(MATH + "Add_IntInt", A=row_start, B=column)
+    variable = "DirectionIndex"
+    if not anim.editor.add_local_variable(variable, BLUEPRINTS.get_basic_type_by_name("int"), "4"):
+        raise RuntimeError(f"Could not declare {variable}")
+    setter = anim.place(anim.editor.add_set_local_variable_node(variable))
+    anim.assign(anim.pin(setter, variable), index)
+    fallback = anim.execute(anim.entry(), setter)
+    getter = anim.place(anim.editor.add_get_local_variable_node(variable))
+    direction_index = anim.pin(getter, variable, output=True)
+
+    for direction_number, direction in enumerate(COMPASS):
+        if direction is None:
+            continue
+        matches = anim.value(MATH + "EqualEqual_IntInt", A=direction_index, B=direction_number)
+        active, fallback = anim.branch(fallback, matches)
+        set_clip(anim.set_var(active, "LastDirection", direction), f"Walk_{direction}")
+    last_direction = anim.get_var("LastDirection")
+    for direction in COMPASS:
+        if direction in (None, "south"):
+            continue
+        matches = anim.value(ENGINE + "KismetStringLibrary.EqualEqual_StrStr",
+                             A=last_direction, B=direction)
+        active, fallback = anim.branch(fallback, matches)
+        set_clip(active, f"Idle_{direction}")
+    set_clip(fallback, "Idle_south")
+
+
 def player_blueprint(clips):
     blueprint = create_blueprint("BP_Hiker", ue.PaperCharacter)
     add_camera(blueprint)
@@ -194,29 +243,12 @@ def player_blueprint(clips):
     compile_blueprint(blueprint)
     movement = Graph(blueprint, "MoveAlongScreenAxes")
     run = movement.entry()
-    for key, (_, direction) in DIRECTIONS.items():
+    for key, direction in MOVE_VECTORS.items():
         strength = movement.value(MATH + "SelectFloat", A=1, B=0, bPickA=movement.input(key))
         node = movement.function(ENGINE + "Pawn.AddMovementInput", WorldDirection=direction, ScaleValue=strength)
         run = movement.execute(run, node)
 
-    anim = Graph(blueprint, "UpdateSpriteAnimation")
-    sprite_pin = anim.get_var("Sprite", "/Script/Paper2D.PaperCharacter")
-
-    def set_clip(previous, clip):
-        node = anim.function("/Script/Paper2D.PaperFlipbookComponent.SetFlipbook",
-                             self=sprite_pin, NewFlipbook=clips[clip].get_path_name())
-        return anim.execute(previous, node)
-
-    fallback = anim.entry()
-    for key, (direction, _) in DIRECTIONS.items():
-        active, fallback = anim.branch(fallback, anim.input(key))
-        set_clip(anim.set_var(active, "LastDirection", direction), f"Walk_{direction}")
-    for direction in ("north", "east", "west"):
-        matches = anim.value(ENGINE + "KismetStringLibrary.EqualEqual_StrStr",
-                             A=anim.get_var("LastDirection"), B=direction)
-        active, fallback = anim.branch(fallback, matches)
-        set_clip(active, f"Idle_{direction}")
-    set_clip(fallback, "Idle_south")
+    build_sprite_animation(Graph(blueprint, "UpdateSpriteAnimation"), clips)
 
     camera = Graph(blueprint, "UpdateCameraDistance")
     position = camera.value(ENGINE + "Actor.K2_GetActorLocation")
